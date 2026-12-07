@@ -4,6 +4,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A runtime bump is titled `fix(deps): ...` so release-please opens a
+    # release PR for it, and merging that deploys it; a `chore` title is not
+    # releasable. Dev bumps stay `chore(deps-dev)`, since the server installs
+    # with --omit=dev. Security updates share this config.
+    commit-message:
+      prefix: "fix"
+      prefix-development: "chore"
+      include: "scope"
     groups:
       dev-dependencies:
         dependency-type: development

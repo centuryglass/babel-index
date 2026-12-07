@@ -414,6 +414,9 @@ path can match several rows; read every file it matches.
     (`git merge-base --is-ancestor <commit> <tag>`).
   - A fix to work merged since that release is typed `chore` or `refactor`,
     so the changelog doesn't list a fix for a bug no release had.
+  - A runtime dependency bump is also `fix(deps)`, so a security update
+    reaches the live site through the next release PR.
+    `.github/dependabot.yml` sets that prefix for Dependabot.
   - When work on one PR finds a released bug, put the fix in a separate PR,
     stacked on the first if it depends on it. Fixes to tests, comments and
     code the PR itself adds stay in that PR.
