@@ -10,13 +10,13 @@ catalog paging` or `feat!: drop the v0 search endpoint`.
 
   type    what it means for CHANGELOG.md / the version bump
   feat    a new capability                    -> minor
-  fix     a bug fix                           -> patch
+  fix     a bug fix or runtime dependency bump -> patch
   perf    a performance improvement           -> patch
   docs    documentation only                  -> no bump
   style   formatting, no behavior change      -> no bump
   refactor  no behavior change                -> no bump
   test    tests only                          -> no bump
-  build   build/tooling/dependencies          -> no bump
+  build   build tooling, dev dependencies     -> no bump
   ci      CI/workflow changes                 -> no bump
   chore   anything else with no release value -> no bump
   revert  reverts a previous commit           -> patch
