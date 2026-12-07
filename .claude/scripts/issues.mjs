@@ -6,6 +6,11 @@
  * only the open index into context, so it points at the closed list and
  * carries no closed titles.
  *
+ * The index groups open issues by their state and kind labels (AGENTS.md,
+ * "Tracking open work") and lists first any issue whose labels are not an
+ * allowed combination, so a mislabeled issue shows up in every session until
+ * it is fixed.
+ *
  * Why this exists: open work lives in GitHub issues (AGENTS.md, "Tracking
  * open work"), but a file on disk is what a coding agent reads cheaply at
  * the start of a session. This closes that gap without moving the source of
@@ -41,6 +46,24 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DEFAULT_OUT = '.claude/cache/issues';
+
+// AGENTS.md, "Tracking open work" defines the state and kind labels and which combinations are allowed.
+const STATES = ['ready', 'needs planning', 'someday'];
+const KINDS = ['bug', 'project'];
+/** The states allowed with each kind, keyed by kind; `null` is no label. */
+const ALLOWED_STATES = new Map([
+  [null, STATES],
+  ['bug', ['ready', 'needs planning', null]],
+  ['project', ['needs planning', null]],
+]);
+/** The index's sections in order: a key from `sectionOf`, and its heading. */
+const SECTIONS = [
+  ['ready', 'ready'],
+  ['bug', 'bug, cause or fix direction unknown'],
+  ['project', 'project, steps planned'],
+  ['needs planning', 'needs planning'],
+  ['someday', 'someday'],
+];
 
 function arg(name, fallback = null) {
   const i = process.argv.indexOf(name);
@@ -144,6 +167,22 @@ function parseIssues(raw) {
 const labelsOf = (issue) =>
   (issue.labels ?? []).map((l) => (typeof l === 'string' ? l : (l?.name ?? ''))).filter(Boolean);
 
+/**
+ * The key of an issue's index section, or null when its labels are not an
+ * allowed combination. The key is the issue's state label, or its kind label
+ * when it has no state.
+ */
+function sectionOf(issue) {
+  const labels = labelsOf(issue);
+  const states = labels.filter((l) => STATES.includes(l));
+  const kinds = labels.filter((l) => KINDS.includes(l));
+  if (states.length > 1 || kinds.length > 1) return null;
+  const state = states[0] ?? null;
+  const kind = kinds[0] ?? null;
+  if (!ALLOWED_STATES.get(kind).includes(state)) return null;
+  return state ?? kind;
+}
+
 const stateOf = (issue) => String(issue.state ?? 'OPEN').toUpperCase();
 
 /**
@@ -242,6 +281,25 @@ async function main() {
     '',
   ];
 
+  const uncategorized = open.filter((i) => sectionOf(i) === null);
+  const openSections = [
+    ...(uncategorized.length
+      ? [
+          '## Uncategorized',
+          '',
+          'Each open issue needs an allowed combination of state and kind labels',
+          '(AGENTS.md, "Tracking open work"). Fix these on GitHub.',
+          '',
+          ...uncategorized.map(line),
+          '',
+        ]
+      : []),
+    ...SECTIONS.flatMap(([key, heading]) => {
+      const members = open.filter((i) => sectionOf(i) === key);
+      return [`## ${heading}`, '', ...(members.length ? members.map(line) : ['_none_']), ''];
+    }),
+  ];
+
   const index = [
     '# Issue cache',
     '',
@@ -249,10 +307,7 @@ async function main() {
     `${open.length} open. ${closed.length} closed issues are listed in`,
     '`.claude/cache/issues/closed.md`; read it only to look up a closed issue.',
     '',
-    '## Open',
-    '',
-    ...(open.length ? open.map(line) : ['_none_']),
-    '',
+    ...openSections,
   ].join('\n');
 
   const closedIndex = [

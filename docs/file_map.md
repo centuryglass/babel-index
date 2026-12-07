@@ -25,11 +25,13 @@ Every tracked file in the repo, with a line or two on what it is for.
 - `.gitignore`: Local and generated paths; its comments say what each is.
 - `.claude`: Claude Code session config for this repo, not part of the app.
   * `settings.json`: Wires the session-start hook.
-  * `hooks/session-start.sh`: Runs `npm install` in a Claude Code Remote
-    session (gated on `CLAUDE_CODE_REMOTE`), then refreshes and prints the
-    issue cache.
+  * `hooks/session-start.sh`: Refreshes and prints the issue cache. In a
+    Claude Code Remote session (gated on `CLAUDE_CODE_REMOTE`) it also
+    fast-forwards a new session's checkout and local `main` to
+    `origin/main`, runs `npm ci`, and unshallows the clone.
   * `scripts/issues.mjs`: Compiles the repo's GitHub issues into the
-    gitignored `.claude/cache/issues/` (`index.md` of open issues, a closed-issue list, and one file per issue).
+    gitignored `.claude/cache/issues/` (`index.md` of open issues grouped by
+    state and kind labels, a closed-issue list, and one file per issue).
     `.mjs` because it must run before `npm install`; its header lists the
     fetch paths.
 - `.opencode`: OpenCode session config for this repo, not part of the app.
