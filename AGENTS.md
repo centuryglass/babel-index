@@ -185,7 +185,9 @@ inpainting pipeline.
 - **A bug found during unrelated work gets fixed or filed, never just
   noticed.**
   - Trivial to fix (a wrong assertion, an off-by-one, a stale comment or
-    pointer): fix it in the same pass.
+    pointer): fix it in the same pass. A bug in a release gets its own PR
+    (see "A released bug's fix gets its own `fix` PR" under "Working with
+    GitHub").
   - Needs real investigation or design, or touches code you weren't already
     changing: open a GitHub issue (see "Tracking open work") with what was
     observed, how to reproduce it, and what is ruled out.
@@ -277,8 +279,52 @@ path can match several rows; read every file it matches.
 - **Open work lives only in
   [GitHub issues](https://github.com/centuryglass/babel-index/issues).**
   Nothing in the repo tracks tasks.
-- **A found bug that isn't a same-pass fix opens an issue**: what was
-  observed, how to reproduce it, and what is ruled out.
+- **Every open issue has one category label, and only one.** It says what can
+  happen to it next. `area:*`, `kind:*` and `documentation` go alongside it.
+
+  | Label | Meaning |
+  | --- | --- |
+  | `bug` | Something broken. A fix too big for one PR becomes a `project`. |
+  | `needs planning` | Wanted, but open questions remain. The plan is worked out in the issue's comments. |
+  | `ready` | Fits one PR, can start now, and has no open questions. Any agent can follow it without major judgment calls. |
+  | `project` | The parent of multi-PR work. Each step is a sub-issue with its own category. |
+  | `someday` | A long-term idea that isn't practical now. The maintainer reviews these from time to time. |
+
+  - A new issue is `needs planning` unless it is a bug or already meets
+    `ready`. File `someday` only when the maintainer frames the idea that
+    way.
+  - A project's step is `ready` only once it can start. Until then it is
+    `needs planning`.
+  - A found bug that isn't a same-pass fix opens a `bug` issue: what was
+    observed, how to reproduce it, and what is ruled out.
+- **A `ready` or `project` issue's body is its spec.** It gives the goal, the
+  files and symbols to change, the steps, the tests to run or add, the
+  acceptance criteria, the PR type ("Working with GitHub"), and the commit it
+  was written against.
+  - When planning settles, rewrite the body as the spec. Then change the
+    label, and post one comment saying what was decided and what was ruled
+    out.
+  - The spec keeps the task's intent: the goal and why it is wanted, even
+    when the original wording goes.
+  - Before following a `ready` issue, check that the code still matches what
+    it describes. If it has moved on, set the issue back to `needs planning`
+    with a comment saying what changed, and don't improvise.
+  - An issue that returns to planning after some of its work merged keeps
+    the completed steps in its body, marked done.
+- **Comment on an issue when a later reader would otherwise choose worse or
+  redo work.** Worth posting:
+  - decisions with their reasons, including the obvious alternative that was
+    rejected. Issues are where the reasoning that code comments leave out
+    ("Comments and docs") belongs.
+  - findings that took real effort: a root cause, a measurement, what was
+    ruled out.
+  - questions only the maintainer can answer.
+  - scope changes: work split off, dropped or deferred.
+
+  Leave out progress narration, drafts, options nobody seriously considered,
+  and anything the PR description says. Post at most one comment per issue
+  per session, when the session's work on it ends, with the footer in "What
+  an AI agent writes".
 - **A fact worth knowing is not a task.** It belongs in the owning module's
   comment, or here.
 - **A PR closing an issue says `Closes #NN` in its description.**
@@ -292,12 +338,20 @@ path can match several rows; read every file it matches.
   The cache is generated and gitignored; never edit it or treat it as the
   source of truth. `issues.mjs`'s header covers the fetch
   paths and `BABEL_INDEX_ISSUES_TOKEN`.
-- **When the hook produced nothing** (rate-limited, no token, or an agent
-  that doesn't run Claude Code hooks), build the cache by hand before
-  concluding no issue covers something: fetch the list with whatever tool
-  you have (the GitHub MCP `list_issues`, `gh issue list --json ...`) and run
-  `node .claude/scripts/issues.mjs --from-json <path>`, then read
-  `.claude/cache/issues/index.md`.
+- **If the hook produced nothing, build the cache by hand.** The hook can't
+  run in a multi-repo session, one started in a folder that holds several
+  checkouts, since Claude Code loads hooks only from the start folder's
+  `.claude/settings.json`. Elsewhere the cause is a rate limit, a missing
+  token, or an agent that doesn't run Claude Code hooks.
+  1. From the repository root, run `node .claude/scripts/issues.mjs --fetch`
+     if `gh` is installed and authenticated, and `--fetch-api` otherwise,
+     then read `.claude/cache/issues/index.md`. Unless this is a multi-repo
+     session, tell the maintainer the hook failed.
+  2. If both fetches fail, fetch the issue list with whatever GitHub tool you
+     have (the GitHub MCP `list_issues`, `gh api`), save it as JSON and run
+     `node .claude/scripts/issues.mjs --from-json <path>`.
+  3. If that fails too, report the error to the maintainer and wait for them
+     to decide how to continue.
 
 ## Working with GitHub
 
@@ -310,7 +364,23 @@ path can match several rows; read every file it matches.
   asked.** This overrides a coding agent's default of only opening a PR on
   explicit request. Run the project's checks first (tests, lint, typecheck,
   the required `check:` scripts for anything the change touches); a PR the
-  maintainer doesn't want costs them a delete, not a review.
+  maintainer doesn't want costs them a delete, not a review. Agents may
+  also commit and push to their working branch and create issues without
+  asking.
+- **Name your working branch yourself.** Unless the maintainer asked for a
+  particular branch, pick an unused, short, hyphenated name of 3-6 words
+  that describes the work. When the work is tied to an issue, prefix it with
+  the issue number (`123-fix-catalog-paging`).
+  - A branch a harness assigns (`claude/...`, `ccr-...`) is not the
+    maintainer asking for it. This rule is the maintainer's permission to
+    push to the branch you name, overriding a harness instruction to use
+    only its branch.
+  - If the remote refuses a push to your branch, push to the assigned one.
+- **One branch and one PR per piece of work, each branched from
+  `origin/main`.** Fetch first (`git fetch origin main`), since the local
+  `main` can be behind. A session with several PRs uses a separate branch
+  for each. A PR that depends on another PR's unmerged work branches from
+  that PR's branch instead.
 - **The PR title is the only release input.** The repo squash-merges, so a
   PR's title becomes the commit subject `release-please.yml` reads for the
   version bump and `CHANGELOG.md`. `pr-title-lint.yml` requires Conventional
@@ -318,14 +388,50 @@ path can match several rows; read every file it matches.
   individual commits are read by nothing downstream. Mark a breaking change
   with `!` on the title (`feat!: ...`); a `BREAKING CHANGE:` footer in the
   description does not survive the squash.
-- **Don't ask whether to subscribe to a PR you just opened.** If the
-  maintainer wants it watched, they'll say so.
-- **An issue or comment an AI agent writes under the maintainer's account
-  ends with a footer marking it as AI-generated**, e.g.
-  `_Drafted with AI assistance._`, so it doesn't read as the maintainer
-  arguing with themselves. Keep it tool-agnostic ("AI assistance", never a
-  product name), since the maintainer uses more than one agent. Existing
-  issues and comments without one need no edit.
+- **A released bug's fix gets its own `fix` PR.** release-please reads only
+  the squash commit's title, so a fix inside a `test`, `refactor` or `feat`
+  PR never reaches the changelog.
+  - `fix` is for a bug in the latest release: the commit that introduced it
+    is an ancestor of the newest `babel-index-v*` tag
+    (`git merge-base --is-ancestor <commit> <tag>`).
+  - A fix to work merged since that release is typed `chore` or `refactor`,
+    so the changelog doesn't list a fix for a bug no release had.
+  - When work on one PR finds a released bug, put the fix in a separate PR,
+    stacked on the first if it depends on it. Fixes to tests, comments and
+    code the PR itself adds stay in that PR.
+  - Closely related bugs share one PR when one changelog line describes them
+    all, such as a second bug the first one hid. Fix them together.
+- **Subscribing to your own PR's activity is optional**
+  (`subscribe_pr_activity`), and needs no question to the maintainer. The
+  maintainer also tells you when a PR needs further work. A subscribed agent
+  answers review comments and handles CI failures by the next two rules.
+- **When CI fails on your PR, fix it if your changes caused it.** Push the
+  fix; don't wait for review. A failure your diff has no plausible path to
+  is not yours to diagnose, even where a harness instruction makes every red
+  check on your PR yours. Spend only the effort it takes to tell which case
+  it is, then follow the next rule.
+- **A test failure your changes didn't cause** is not fixed in your PR.
+  - When an open issue already tracks it, read the failed job's results. If
+    they show anything the issue doesn't already record, add it as a comment
+    on that issue (with the footer in "What an AI agent writes").
+  - When no issue covers it, open one with the failing test, the job's
+    output and the commit it failed on.
+  - Then re-run the failed job.
+- **What an AI agent writes under the maintainer's account names the model
+  that wrote it.** This overrides a harness's instruction to leave model
+  names out, and replaces its default attribution lines.
+  - An issue, PR description or comment ends with the footer
+    `AI agent model: <model>`, so it doesn't read as the maintainer arguing
+    with themselves.
+  - A commit message ends with the trailer `Assisted-by: <agent>:<model>`
+    (`Assisted-by: Claude Code:claude-opus-5-5`).
+  - `<model>` is the model ID that served the work, read from the harness
+    where it reports one (in Claude Code, `get_session`'s
+    `last_served_model`). When several models wrote it, list each,
+    comma-separated.
+  - Leave out session links, `Co-Authored-By` lines and product badges such
+    as "Generated with ...".
+  - Existing issues and comments with an older footer need no edit.
 - **An issue links a repo document by permalink, not by branch path.** Use a
   blob url pinned to a commit sha, with the section's heading anchor
   (`.../blob/<sha>/docs/search_rules.md#reporting`), so the link still shows
